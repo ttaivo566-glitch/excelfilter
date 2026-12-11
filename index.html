@@ -70,7 +70,7 @@ label.f{display:block;font-size:12px;font-weight:700;color:var(--mut);margin-bot
 .ov{position:fixed;inset:0;background:rgba(15,18,38,.55);backdrop-filter:blur(6px);display:none;place-items:center;z-index:70}
 .ov.show{display:grid}
 .modal{background:var(--card);border-radius:20px;padding:26px;max-width:380px;text-align:center;box-shadow:var(--sh)}
-.modal .ic{font-size:44px}.modal p{color:var(--mut);margin:8px 0 18px}
+.modal .ic{font-size:44px}.modal p{color:var(--mut);margin:8px 0 18px;white-space:pre-line}
 .spin{width:46px;height:46px;border:5px solid rgba(255,255,255,.25);border-top-color:#fff;border-radius:50%;animation:sp .8s linear infinite;margin:0 auto 14px}
 @keyframes sp{to{transform:rotate(360deg)}}
 #splash{position:fixed;inset:0;z-index:100;background:linear-gradient(135deg,#4338ca,#7c3aed);display:grid;place-items:center;color:#fff;text-align:center;transition:opacity .5s}
@@ -98,8 +98,9 @@ label.f{display:block;font-size:12px;font-weight:700;color:var(--mut);margin-bot
 <input type="file" id="file" accept=".xlsx,.xls,.xlsm,.csv" hidden>
 </div>
 <div id="tab-link" class="hid">
-<div class="row"><input type="text" id="url" placeholder="Dán link Google Sheets (đã chia sẻ 'Bất kỳ ai có đường liên kết')" style="flex:1;min-width:240px"><button class="btn" id="goLink">Tải dữ liệu</button></div>
-<small style="color:var(--mut);display:block;margin-top:8px">Mẹo: muốn dò đúng trang tính nào thì mở trang đó rồi copy link (có đuôi #gid=...).</small>
+<div class="row"><input type="text" id="url" placeholder="Dán link Google Sheets" style="flex:1;min-width:240px"><button class="btn" id="goLink">Tải dữ liệu</button></div>
+<div class="row" style="margin-top:10px"><input type="text" id="apiKey" placeholder="Google API key (AIza...) — không bắt buộc nhưng nên dùng" style="flex:1;min-width:240px"><button class="btn ghost" id="saveKey">Lưu key</button></div>
+<small style="color:var(--mut);display:block;margin-top:8px">Có key: đọc qua Google Sheets API, tải đủ mọi sheet, ổn định hơn. Sheet cần chia sẻ "Bất kỳ ai có đường liên kết". Dán link có #gid=... để tự chọn đúng sheet.</small>
 </div>
 <div class="fileinfo" id="fileinfo"></div>
 </div>
@@ -165,28 +166,61 @@ function handleFile(f){
 }
 
 // ---------- Google Sheets ----------
+const KEY_CONST='apiKey: "AIzaSyDTs1kFKgpTVEjA5aPxcdOMCVA4XLfbEFY",
+  authDomain: "micro-text.firebaseapp.com",
+  databaseURL: "https://micro-text-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "micro-text",
+  storageBucket: "micro-text.firebasestorage.app",
+  messagingSenderId: "551000986483",
+  appId: "1:551000986483:web:e3a26b70779b76e4caab06"'; // có thể dán thẳng API key vào đây thay vì nhập trên giao diện
+try{$('apiKey').value=localStorage.getItem('gkey')||''}catch(e){}
+$('saveKey').onclick=()=>{try{localStorage.setItem('gkey',$('apiKey').value.trim());toast('Đã lưu API key trên trình duyệt này','ok')}catch(e){toast('Không lưu được key','err')}};
+async function viaApi(id,key,gid){
+  const k=encodeURIComponent(key);
+  const j=async r=>{const d=await r.json().catch(()=>({}));if(!r.ok)throw{status:r.status,msg:(d.error&&d.error.message)||''};return d};
+  const meta=await j(await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}?fields=sheets.properties&key=${k}`));
+  const props=meta.sheets.map(x=>x.properties);
+  const q=props.map(x=>'ranges='+encodeURIComponent("'"+x.title.replace(/'/g,"''")+"'")).join('&');
+  const d=await j(await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}/values:batchGet?${q}&valueRenderOption=FORMATTED_VALUE&key=${k}`));
+  const wb={SheetNames:[],Sheets:{}};
+  d.valueRanges.forEach((vr,i)=>{wb.SheetNames.push(props[i].title);wb.Sheets[props[i].title]=XLSX.utils.aoa_to_sheet(vr.values&&vr.values.length?vr.values:[[]])});
+  const gi=gid!=null?props.findIndex(x=>String(x.sheetId)===String(gid)):-1;
+  return{wb,gi};
+}
 $('goLink').onclick=async()=>{
-  const u=$('url').value.trim();
+  const u=$('url').value.trim(),key=KEY_CONST||$('apiKey').value.trim();
   const m=u.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
   if(!m){modal('⚠️','Link chưa đúng','Hãy dán link dạng docs.google.com/spreadsheets/d/...');return}
   const id=m[1],g=(u.match(/gid=(\d+)/)||[])[1];
   loading(true,'Đang tải từ Google Sheets...');
   try{
+    if(key){
+      try{
+        const{wb,gi}=await viaApi(id,key,g);
+        loadWB(wb,'Google Sheets');
+        if(gi>0){$('sheet').value=gi;loadSheet()}
+        loading(false);return;
+      }catch(e){
+        if(e&&e.status){
+          const mm={400:'API key không hợp lệ.',403:'Key chưa bật "Google Sheets API", bị giới hạn tên miền, hoặc sheet chưa chia sẻ "Bất kỳ ai có đường liên kết".',404:'Không tìm thấy sheet, kiểm tra lại link.'};
+          loading(false);modal('🔒','Google từ chối truy cập',(mm[e.status]||'Lỗi '+e.status)+(e.msg?'\n\nChi tiết: '+e.msg:''));return;
+        }
+        toast('Không gọi được Sheets API, thử cách dự phòng...','warn');
+      }
+    }
+    // cách dự phòng khi không có key
     let wb=null;
-    try{ // thử tải cả file (nhiều sheet)
-      const r=await fetch(`https://docs.google.com/spreadsheets/d/${id}/export?format=xlsx`);
-      if(r.ok)wb=XLSX.read(new Uint8Array(await r.arrayBuffer()),{type:'array'});
-    }catch(e){}
-    if(!wb){ // dự phòng: tải 1 sheet dạng CSV
+    try{const r=await fetch(`https://docs.google.com/spreadsheets/d/${id}/export?format=xlsx`);if(r.ok)wb=XLSX.read(new Uint8Array(await r.arrayBuffer()),{type:'array'})}catch(e){}
+    if(!wb){
       const r=await fetch(`https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv${g?'&gid='+g:''}`);
       if(!r.ok)throw 0;
       const t=await r.text();
       if(/^\s*<(!DOCTYPE|html)/i.test(t))throw 0;
       wb=XLSX.read(t,{type:'string'});
-      toast('Chỉ tải được 1 trang tính (theo gid trong link)','warn');
+      toast('Chỉ tải được 1 trang tính. Nhập API key để tải đủ các sheet.','warn');
     }
     loadWB(wb,'Google Sheets');
-  }catch(e){modal('🔒','Không tải được','Hãy chia sẻ sheet ở chế độ "Bất kỳ ai có đường liên kết đều xem được", hoặc tải file Excel về rồi kéo thả vào.')}
+  }catch(e){modal('🔒','Không tải được','Hãy nhập Google API key và chia sẻ sheet ở chế độ "Bất kỳ ai có đường liên kết", hoặc tải file Excel về rồi kéo thả vào.')}
   loading(false);
 };
 
