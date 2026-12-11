@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Thống kê & Lọc trùng Excel</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" onerror="this.onerror=null;var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';document.head.appendChild(s)"></script>
 <style>
 :root{--bg:#eef1fb;--card:#fff;--tx:#1e2340;--mut:#6b7194;--line:#e3e7f5;--pri:#5b5bf0;--pri2:#8b5cf6;--ok:#10b981;--warn:#f59e0b;--bad:#ef4444;--soft:#f5f6ff;--sh:0 10px 30px rgba(60,70,150,.10)}
 @media(prefers-color-scheme:dark){:root{--bg:#0f1226;--card:#181c36;--tx:#e8ebff;--mut:#9aa1c7;--line:#2a2f55;--soft:#1f2442;--sh:0 10px 30px rgba(0,0,0,.35)}}
@@ -73,12 +73,13 @@ label.f{display:block;font-size:12px;font-weight:700;color:var(--mut);margin-bot
 .modal .ic{font-size:44px}.modal p{color:var(--mut);margin:8px 0 18px;white-space:pre-line}
 .spin{width:46px;height:46px;border:5px solid rgba(255,255,255,.25);border-top-color:#fff;border-radius:50%;animation:sp .8s linear infinite;margin:0 auto 14px}
 @keyframes sp{to{transform:rotate(360deg)}}
-#splash{position:fixed;inset:0;z-index:100;background:linear-gradient(135deg,#4338ca,#7c3aed);display:grid;place-items:center;color:#fff;text-align:center;transition:opacity .5s}
+#splash{animation:sOut .5s ease 1.5s forwards;position:fixed;inset:0;z-index:100;background:linear-gradient(135deg,#4338ca,#7c3aed);display:grid;place-items:center;color:#fff;text-align:center;transition:opacity .5s}
 #splash h2{margin:6px 0 4px;font-size:24px}#splash p{margin:0;opacity:.8;font-size:14px}
 #splash .logo{margin:0 auto 14px;width:72px;height:72px;font-size:36px;background:rgba(255,255,255,.18);box-shadow:none}
 .pbar{width:200px;height:5px;background:rgba(255,255,255,.25);border-radius:5px;margin:18px auto 0;overflow:hidden}
 .pbar i{display:block;height:100%;width:0;background:#fff;animation:pb 1s forwards}
 @keyframes pb{to{width:100%}}
+@keyframes sOut{to{opacity:0;visibility:hidden;pointer-events:none}}
 </style>
 </head>
 <body>
@@ -136,7 +137,10 @@ function toast(msg,type=''){const t=document.createElement('div');t.className='t
 function modal(ic,title,msg){$('mIc').textContent=ic;$('mTitle').textContent=title;$('mMsg').textContent=msg;$('modalOv').classList.add('show')}
 function closeModal(){$('modalOv').classList.remove('show')}
 function loading(on,txt){$('loadTxt').textContent=txt||'Đang xử lý...';$('loading').classList.toggle('show',on)}
-window.addEventListener('load',()=>setTimeout(()=>{const s=$('splash');s.style.opacity=0;setTimeout(()=>s.remove(),500)},1000));
+function hideSplash(){const s=$('splash');if(!s)return;s.style.opacity=0;s.style.pointerEvents='none';setTimeout(()=>s.remove(),500)}
+setTimeout(hideSplash,1200);
+window.addEventListener('error',e=>{hideSplash();toast('Lỗi: '+(e.message||'không xác định'),'err')});
+setTimeout(()=>{if(typeof XLSX==='undefined')modal('📡','Không tải được thư viện Excel','Trình duyệt không tải được thư viện đọc Excel từ internet. Hãy kiểm tra mạng, tắt tiện ích chặn quảng cáo rồi tải lại trang (Ctrl+F5).')},4000);
 
 // ---------- Tabs ----------
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
@@ -172,7 +176,8 @@ const KEY_CONST='apiKey: "AIzaSyDTs1kFKgpTVEjA5aPxcdOMCVA4XLfbEFY",
   projectId: "micro-text",
   storageBucket: "micro-text.firebasestorage.app",
   messagingSenderId: "551000986483",
-  appId: "1:551000986483:web:e3a26b70779b76e4caab06"'; // có thể dán thẳng API key vào đây thay vì nhập trên giao diện
+  appId: "1:551000986483:web:e3a26b70779b76e4caab06"
+  '; // có thể dán thẳng API key vào đây thay vì nhập trên giao diện
 try{$('apiKey').value=localStorage.getItem('gkey')||''}catch(e){}
 $('saveKey').onclick=()=>{try{localStorage.setItem('gkey',$('apiKey').value.trim());toast('Đã lưu API key trên trình duyệt này','ok')}catch(e){toast('Không lưu được key','err')}};
 async function viaApi(id,key,gid){
