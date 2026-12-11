@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Thống kê & Lọc trùng Excel</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{--bg:#eef1fb;--card:#fff;--tx:#1e2340;--mut:#6b7194;--line:#e3e7f5;--pri:#5b5bf0;--pri2:#8b5cf6;--ok:#10b981;--warn:#f59e0b;--bad:#ef4444;--soft:#f5f6ff;--sh:0 10px 30px rgba(60,70,150,.10)}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1226;--card:#181c36;--tx:#e8ebff;--mut:#9aa1c7;--line:#2a2f55;--soft:#1f2442;--sh:0 10px 30px rgba(0,0,0,.35)}}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,"Segoe UI",system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--tx);min-height:100vh;
+background-image:radial-gradient(900px 400px at 10% -10%,rgba(91,91,240,.18),transparent),radial-gradient(700px 400px at 100% 0,rgba(139,92,246,.15),transparent)}
+.wrap{max-width:1100px;margin:0 auto;padding:24px 16px 60px}
+header{display:flex;align-items:center;gap:14px;margin-bottom:22px}
+.logo{width:48px;height:48px;border-radius:14px;background:linear-gradient(135deg,var(--pri),var(--pri2));display:grid;place-items:center;font-size:24px;box-shadow:0 8px 20px rgba(91,91,240,.4)}
+h1{font-size:22px;margin:0}header p{margin:2px 0 0;color:var(--mut);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:var(--sh);margin-bottom:18px}
+.card h2{font-size:14px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:0 0 14px}
+.tabs{display:inline-flex;background:var(--soft);border-radius:12px;padding:4px;margin-bottom:14px}
+.tabs button{border:0;background:none;color:var(--mut);padding:8px 16px;border-radius:9px;font-weight:600;cursor:pointer;font-size:14px}
+.tabs button.on{background:var(--card);color:var(--pri);box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.drop{border:2px dashed var(--line);border-radius:16px;padding:34px 16px;text-align:center;cursor:pointer;transition:.2s;background:var(--soft)}
+.drop:hover,.drop.over{border-color:var(--pri);background:rgba(91,91,240,.08);transform:translateY(-1px)}
+.drop .ic{font-size:38px}.drop b{display:block;margin-top:6px}.drop small{color:var(--mut)}
+.fileinfo{margin-top:12px;font-size:13px;color:var(--ok);font-weight:600}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+input[type=text],select{background:var(--soft);color:var(--tx);border:1px solid var(--line);border-radius:12px;padding:11px 14px;font-size:14px;outline:none;font-family:inherit}
+input[type=text]:focus,select:focus{border-color:var(--pri);box-shadow:0 0 0 3px rgba(91,91,240,.18)}
+.btn{border:0;border-radius:12px;padding:11px 18px;font-weight:700;font-size:14px;cursor:pointer;color:#fff;background:linear-gradient(135deg,var(--pri),var(--pri2));box-shadow:0 6px 16px rgba(91,91,240,.35);transition:.15s}
+.btn:hover{transform:translateY(-1px)}.btn.ghost{background:var(--soft);color:var(--tx);box-shadow:none;border:1px solid var(--line)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+label.f{display:block;font-size:12px;font-weight:700;color:var(--mut);margin-bottom:6px}
+.grid select{width:100%}
+.opts{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px;font-size:14px}
+.opts label{display:flex;gap:7px;align-items:center;cursor:pointer}
+.opts input{accent-color:var(--pri);width:16px;height:16px}
+.modebar{display:flex;align-items:center;justify-content:center;gap:16px;margin-top:20px;padding:14px;background:var(--soft);border-radius:14px;font-weight:800;font-size:14px;letter-spacing:.04em}
+.modebar span{color:var(--mut);transition:.2s}.modebar span.on{color:var(--pri)}
+.sw{position:relative;width:64px;height:34px;cursor:pointer}
+.sw input{display:none}
+.sw i{position:absolute;inset:0;border-radius:34px;background:linear-gradient(135deg,var(--pri),var(--pri2));transition:.25s}
+.sw i:after{content:"";position:absolute;top:4px;left:4px;width:26px;height:26px;border-radius:50%;background:#fff;transition:.25s;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.sw input:checked+i{background:linear-gradient(135deg,#f97316,#ef4444)}
+.sw input:checked+i:after{transform:translateX(30px)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--soft);border-radius:14px;padding:14px}
+.kpi small{color:var(--mut);font-size:12px;font-weight:600}.kpi b{display:block;font-size:24px;margin-top:4px}
+.tools{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;align-items:center}
+.tools input{flex:1;min-width:200px}
+.tbl{width:100%;border-collapse:collapse;font-size:14px}
+.tbl th{text-align:left;font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;padding:10px;border-bottom:1px solid var(--line)}
+.tbl td{padding:11px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.tbl tr:hover td{background:var(--soft)}
+.rank{font-weight:800;color:var(--mut);width:46px}
+.val{font-weight:600;word-break:break-word;max-width:320px}
+.cnt{font-weight:800;color:var(--pri);white-space:nowrap}
+.bar{height:6px;border-radius:6px;background:var(--line);margin-top:6px;overflow:hidden;min-width:90px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--pri),var(--pri2));border-radius:6px}
+.chip{display:inline-block;background:rgba(91,91,240,.12);color:var(--pri);border-radius:8px;padding:2px 8px;margin:2px 3px 2px 0;font-size:12px;font-weight:700}
+.chip.first{background:rgba(16,185,129,.15);color:var(--ok)}.chip.dup{background:rgba(239,68,68,.13);color:var(--bad)}
+.more{border:0;background:none;color:var(--pri);font-weight:700;cursor:pointer;font-size:12px}
+.hid{display:none}
+.empty{text-align:center;padding:40px 10px;color:var(--mut)}.empty .ic{font-size:44px}
+.scroll{overflow-x:auto}
+#toasts{position:fixed;right:16px;top:16px;z-index:60;display:flex;flex-direction:column;gap:10px}
+.toast{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--pri);border-radius:12px;padding:12px 16px;box-shadow:var(--sh);font-size:14px;max-width:330px;animation:in .3s}
+.toast.ok{border-left-color:var(--ok)}.toast.warn{border-left-color:var(--warn)}.toast.err{border-left-color:var(--bad)}
+@keyframes in{from{opacity:0;transform:translateX(30px)}}
+.ov{position:fixed;inset:0;background:rgba(15,18,38,.55);backdrop-filter:blur(6px);display:none;place-items:center;z-index:70}
+.ov.show{display:grid}
+.modal{background:var(--card);border-radius:20px;padding:26px;max-width:380px;text-align:center;box-shadow:var(--sh)}
+.modal .ic{font-size:44px}.modal p{color:var(--mut);margin:8px 0 18px}
+.spin{width:46px;height:46px;border:5px solid rgba(255,255,255,.25);border-top-color:#fff;border-radius:50%;animation:sp .8s linear infinite;margin:0 auto 14px}
+@keyframes sp{to{transform:rotate(360deg)}}
+#splash{position:fixed;inset:0;z-index:100;background:linear-gradient(135deg,#4338ca,#7c3aed);display:grid;place-items:center;color:#fff;text-align:center;transition:opacity .5s}
+#splash h2{margin:6px 0 4px;font-size:24px}#splash p{margin:0;opacity:.8;font-size:14px}
+#splash .logo{margin:0 auto 14px;width:72px;height:72px;font-size:36px;background:rgba(255,255,255,.18);box-shadow:none}
+.pbar{width:200px;height:5px;background:rgba(255,255,255,.25);border-radius:5px;margin:18px auto 0;overflow:hidden}
+.pbar i{display:block;height:100%;width:0;background:#fff;animation:pb 1s forwards}
+@keyframes pb{to{width:100%}}
+</style>
+</head>
+<body>
+<div id="splash"><div><div class="logo">📊</div><h2>Thống kê & Lọc trùng Excel</h2><p>Đang khởi động...</p><div class="pbar"><i></i></div></div></div>
+<div id="toasts"></div>
+<div class="ov" id="loading"><div style="text-align:center;color:#fff"><div class="spin"></div><b id="loadTxt">Đang xử lý...</b></div></div>
+<div class="ov" id="modalOv"><div class="modal"><div class="ic" id="mIc">⚠️</div><h3 id="mTitle" style="margin:8px 0 0"></h3><p id="mMsg"></p><button class="btn" onclick="closeModal()">Đã hiểu</button></div></div>
+
+<div class="wrap">
+<header><div class="logo">📊</div><div><h1>Thống kê & Lọc trùng Excel</h1><p>Đếm số lần xuất hiện, tìm dòng bị trùng theo từng cột</p></div></header>
+
+<div class="card">
+<h2>1 · Nguồn dữ liệu</h2>
+<div class="tabs"><button class="on" data-tab="file">📁 Tải file</button><button data-tab="link">🔗 Link Google Sheets</button></div>
+<div id="tab-file">
+<div class="drop" id="drop"><div class="ic">📥</div><b>Kéo thả file vào đây hoặc bấm để chọn</b><small>Hỗ trợ .xlsx · .xls · .xlsm · .csv</small></div>
+<input type="file" id="file" accept=".xlsx,.xls,.xlsm,.csv" hidden>
+</div>
+<div id="tab-link" class="hid">
+<div class="row"><input type="text" id="url" placeholder="Dán link Google Sheets (đã chia sẻ 'Bất kỳ ai có đường liên kết')" style="flex:1;min-width:240px"><button class="btn" id="goLink">Tải dữ liệu</button></div>
+<small style="color:var(--mut);display:block;margin-top:8px">Mẹo: muốn dò đúng trang tính nào thì mở trang đó rồi copy link (có đuôi #gid=...).</small>
+</div>
+<div class="fileinfo" id="fileinfo"></div>
+</div>
+
+<div class="card">
+<h2>2 · Thiết lập</h2>
+<div class="grid">
+<div><label class="f">Trang tính (Sheet)</label><select id="sheet" disabled></select></div>
+<div><label class="f">Cột cần dò</label><select id="col" disabled></select></div>
+</div>
+<div class="opts">
+<label>Hàng tiêu đề (số dòng): <input type="number" id="headRow" min="0" value="1" style="width:70px;padding:7px 10px;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:var(--tx);font-size:14px"> <small style="color:var(--mut)">0 = không có tiêu đề</small></label>
+<label><input type="checkbox" id="trim" checked> Bỏ khoảng trắng thừa</label>
+<label><input type="checkbox" id="caseS"> Phân biệt HOA/thường</label>
+<label><input type="checkbox" id="skipBlank" checked> Bỏ qua ô trống</label>
+</div>
+<div class="modebar"><span id="lbS" class="on">THỐNG KÊ</span><label class="sw"><input type="checkbox" id="mode"><i></i></label><span id="lbD">LỌC TRÙNG</span></div>
+</div>
+
+<div class="card" id="result">
+<h2>3 · Kết quả</h2>
+<div class="empty"><div class="ic">🗂️</div><p>Hãy tải file hoặc dán link, rồi chọn sheet và cột để xem kết quả.</p></div>
+</div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const S={wb:null,rows:[],off:0,coff:0,name:'',data:null,limit:200};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+// ---------- UI helpers ----------
+function toast(msg,type=''){const t=document.createElement('div');t.className='toast '+type;t.textContent=msg;$('toasts').appendChild(t);setTimeout(()=>{t.style.opacity=0;t.style.transition='.4s';setTimeout(()=>t.remove(),400)},3800)}
+function modal(ic,title,msg){$('mIc').textContent=ic;$('mTitle').textContent=title;$('mMsg').textContent=msg;$('modalOv').classList.add('show')}
+function closeModal(){$('modalOv').classList.remove('show')}
+function loading(on,txt){$('loadTxt').textContent=txt||'Đang xử lý...';$('loading').classList.toggle('show',on)}
+window.addEventListener('load',()=>setTimeout(()=>{const s=$('splash');s.style.opacity=0;setTimeout(()=>s.remove(),500)},1000));
+
+// ---------- Tabs ----------
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
+  $('tab-file').classList.toggle('hid',b.dataset.tab!=='file');
+  $('tab-link').classList.toggle('hid',b.dataset.tab!=='link');
+});
+
+// ---------- File ----------
+const drop=$('drop');
+drop.onclick=()=>$('file').click();
+['dragenter','dragover'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',ev=>{const f=ev.dataTransfer.files[0];if(f)handleFile(f)});
+$('file').onchange=e=>{if(e.target.files[0])handleFile(e.target.files[0]);e.target.value=''};
+
+function handleFile(f){
+  if(!/\.(xlsx|xls|xlsm|csv)$/i.test(f.name)){modal('⚠️','File không hợp lệ','Vui lòng chọn file Excel (.xlsx, .xls, .xlsm) hoặc .csv.');return}
+  loading(true,'Đang đọc file...');
+  const r=new FileReader();
+  r.onload=()=>setTimeout(()=>{
+    try{loadWB(XLSX.read(new Uint8Array(r.result),{type:'array'}),f.name)}
+    catch(e){modal('❌','Không đọc được file','File có thể bị hỏng hoặc đặt mật khẩu.')}
+    loading(false)},50);
+  r.onerror=()=>{loading(false);modal('❌','Lỗi đọc file','Không thể mở file này.')};
+  r.readAsArrayBuffer(f);
+}
+
+// ---------- Google Sheets ----------
+$('goLink').onclick=async()=>{
+  const u=$('url').value.trim();
+  const m=u.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+  if(!m){modal('⚠️','Link chưa đúng','Hãy dán link dạng docs.google.com/spreadsheets/d/...');return}
+  const id=m[1],g=(u.match(/gid=(\d+)/)||[])[1];
+  loading(true,'Đang tải từ Google Sheets...');
+  try{
+    let wb=null;
+    try{ // thử tải cả file (nhiều sheet)
+      const r=await fetch(`https://docs.google.com/spreadsheets/d/${id}/export?format=xlsx`);
+      if(r.ok)wb=XLSX.read(new Uint8Array(await r.arrayBuffer()),{type:'array'});
+    }catch(e){}
+    if(!wb){ // dự phòng: tải 1 sheet dạng CSV
+      const r=await fetch(`https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv${g?'&gid='+g:''}`);
+      if(!r.ok)throw 0;
+      const t=await r.text();
+      if(/^\s*<(!DOCTYPE|html)/i.test(t))throw 0;
+      wb=XLSX.read(t,{type:'string'});
+      toast('Chỉ tải được 1 trang tính (theo gid trong link)','warn');
+    }
+    loadWB(wb,'Google Sheets');
+  }catch(e){modal('🔒','Không tải được','Hãy chia sẻ sheet ở chế độ "Bất kỳ ai có đường liên kết đều xem được", hoặc tải file Excel về rồi kéo thả vào.')}
+  loading(false);
+};
+
+// ---------- Load workbook ----------
+function loadWB(wb,name){
+  S.wb=wb;S.name=name;
+  $('sheet').innerHTML=wb.SheetNames.map((n,i)=>`<option value="${i}">${esc(n)}</option>`).join('');
+  $('sheet').disabled=false;
+  $('fileinfo').textContent=`✔ Đã tải: ${name} (${wb.SheetNames.length} sheet)`;
+  toast('Tải dữ liệu thành công','ok');
+  loadSheet();
+}
+function loadSheet(keepCol){
+  const ws=S.wb.Sheets[S.wb.SheetNames[$('sheet').value]];
+  if(!ws||!ws['!ref']){S.rows=[];fillCols();modal('⚠️','Sheet trống','Trang tính này không có dữ liệu.');showEmpty();return}
+  const rg=XLSX.utils.decode_range(ws['!ref']);S.off=rg.s.r;S.coff=rg.s.c;
+  S.rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:false,blankrows:true});
+  fillCols(keepCol);run();
+}
+function fillCols(keep){
+  const n=S.rows.reduce((a,r)=>Math.max(a,r.length),0),hr=S.rows[headIdx()];
+  let h='';
+  for(let j=0;j<n;j++){const t=hr?String(hr[j]||'').trim():'';h+=`<option value="${j}">Cột ${XLSX.utils.encode_col(S.coff+j)}${t?' — '+esc(t.slice(0,40)):''}</option>`}
+  $('col').innerHTML=h;$('col').disabled=!n;
+  if(keep!=null&&keep<n)$('col').value=keep;
+}
+function showEmpty(){$('result').innerHTML='<h2>3 · Kết quả</h2><div class="empty"><div class="ic">🗂️</div><p>Chưa có dữ liệu để thống kê.</p></div>'}
+
+// ---------- Analyze ----------
+function headNum(){return Math.max(0,parseInt($('headRow').value)||0)}
+function headIdx(){const n=headNum();return n?n-1-S.off:-1} // chỉ số mảng của hàng tiêu đề
+function startIdx(){const n=headNum();return n?Math.max(0,n-S.off):0} // dòng dữ liệu đầu tiên (sau tiêu đề)
+function analyze(){
+  const col=+$('col').value,tr=$('trim').checked,cs=$('caseS').checked,sk=$('skipBlank').checked;
+  const map=new Map();let blank=0,total=0;
+  for(let i=startIdx();i<S.rows.length;i++){
+    let v=String((S.rows[i]||[])[col]??'');
+    if(tr)v=v.trim().replace(/\s+/g,' ');
+    if(v===''){blank++;if(sk)continue}
+    total++;
+    const k=cs?v:v.toLowerCase();
+    let e=map.get(k);if(!e){e={label:v,count:0,rows:[]};map.set(k,e)}
+    e.count++;e.rows.push(i+S.off+1);
+  }
+  const list=[...map.values()].sort((a,b)=>b.count-a.count||a.label.localeCompare(b.label,'vi'));
+  S.data={list,blank,total};
+}
+function run(){if(!S.rows.length)return;analyze();S.limit=200;render()}
+
+// ---------- Render ----------
+function rowChips(rows,dupMode){
+  const mk=(r,i)=>`<span class="chip ${dupMode?(i===0?'first':'dup'):''}">${r}</span>`;
+  const head=rows.slice(0,12).map(mk).join('');
+  if(rows.length<=12)return head;
+  return head+`<span class="hid">${rows.slice(12).map((r,i)=>mk(r,i+12)).join('')}</span><button class="more" data-more>+${rows.length-12} dòng nữa</button>`;
+}
+function render(){
+  const dup=$('mode').checked,{list,blank,total}=S.data;
+  $('lbS').classList.toggle('on',!dup);$('lbD').classList.toggle('on',dup);
+  const q=($('q')?$('q').value:'').toLowerCase();
+  const base=dup?list.filter(e=>e.count>1):list;
+  const shown=base.filter(e=>!q||e.label.toLowerCase().includes(q));
+  const dupGroups=list.filter(e=>e.count>1),extra=dupGroups.reduce((a,e)=>a+e.count-1,0);
+  let h='<h2>3 · Kết quả — '+(dup?'LỌC TRÙNG':'THỐNG KÊ')+'</h2><div class="kpis">';
+  const k=(t,v)=>`<div class="kpi"><small>${t}</small><b>${v}</b></div>`;
+  h+=dup?k('Giá trị bị trùng',dupGroups.length)+k('Số dòng trùng (dư)',extra)+k('Tổng dòng liên quan',dupGroups.reduce((a,e)=>a+e.count,0))+k('Tổng dòng đã dò',total)
+        :k('Tổng ô có dữ liệu',total)+k('Giá trị khác nhau',list.length)+k('Giá trị bị lặp',dupGroups.length)+k('Ô trống',blank)+k('Xuất hiện nhiều nhất',list[0]?list[0].count+' lần':'—');
+  h+='</div><div class="tools"><input type="text" id="q" placeholder="🔍 Tìm trong kết quả..." value="'+esc(q)+'"><button class="btn ghost" id="exp">⬇ Xuất Excel</button>'+(dup&&extra?'<button class="btn ghost" id="cpy">📋 Sao chép dòng trùng</button>':'')+'</div>';
+  if(!base.length){
+    h+=`<div class="empty"><div class="ic">${dup?'🎉':'🗂️'}</div><p>${dup?'Không có giá trị nào bị trùng trong cột này.':'Cột này không có dữ liệu.'}</p></div>`;
+  }else if(!shown.length){h+='<div class="empty"><div class="ic">🔎</div><p>Không tìm thấy kết quả phù hợp.</p></div>'}
+  else{
+    const max=list[0].count;
+    h+='<div class="scroll"><table class="tbl"><thead><tr><th>#</th><th>Giá trị</th><th>Số lần</th><th>'+(dup?'Các dòng trùng nhau (xanh = dòng gốc, đỏ = dòng trùng)':'Xuất hiện ở dòng')+'</th></tr></thead><tbody>';
+    shown.slice(0,S.limit).forEach((e,i)=>{
+      h+=`<tr><td class="rank">${i+1}</td><td class="val">${esc(e.label)||'<i style="color:var(--mut)">(ô trống)</i>'}</td><td class="cnt">${e.count} lần<div class="bar"><i style="width:${Math.max(3,e.count/max*100)}%"></i></div></td><td>${rowChips(e.rows,dup)}</td></tr>`;
+    });
+    h+='</tbody></table></div>';
+    if(shown.length>S.limit)h+=`<div style="text-align:center;margin-top:14px"><button class="btn ghost" id="moreRows">Xem thêm (${shown.length-S.limit} giá trị)</button></div>`;
+  }
+  $('result').innerHTML=h;
+  if($('q')){$('q').oninput=()=>{S.limit=200;const p=$('q').selectionStart;render();$('q').focus();$('q').setSelectionRange(p,p)}}
+  if($('moreRows'))$('moreRows').onclick=()=>{S.limit+=200;render()};
+  if($('exp'))$('exp').onclick=()=>exportXlsx(base,dup);
+  if($('cpy'))$('cpy').onclick=()=>{
+    const r=dupGroups.flatMap(e=>e.rows.slice(1)).sort((a,b)=>a-b);
+    navigator.clipboard.writeText(r.join(', ')).then(()=>toast(`Đã sao chép ${r.length} dòng trùng`,'ok'),()=>toast('Không sao chép được','err'));
+  };
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-more]');if(!b)return;
+  b.previousElementSibling.classList.remove('hid');b.remove();
+});
+
+// ---------- Export ----------
+function exportXlsx(list,dup){
+  const aoa=dup?[['Giá trị','Số lần','Dòng gốc','Các dòng trùng']].concat(list.map(e=>[e.label,e.count,e.rows[0],e.rows.slice(1).join(', ')]))
+    :[['STT','Giá trị','Số lần','Tỷ lệ %','Các dòng']].concat(list.map((e,i)=>[i+1,e.label,e.count,+(e.count/S.data.total*100).toFixed(2),e.rows.join(', ')]));
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),dup?'Loc trung':'Thong ke');
+  XLSX.writeFile(wb,(dup?'loc-trung':'thong-ke')+'.xlsx');toast('Đã xuất file Excel','ok');
+}
+
+// ---------- Events ----------
+$('sheet').onchange=()=>loadSheet();
+$('col').onchange=run;
+$('headRow').oninput=()=>{if(S.rows.length){fillCols(+$('col').value);run()}};
+['trim','caseS','skipBlank'].forEach(id=>$(id).onchange=run);
+$('mode').onchange=()=>{if(S.data){S.limit=200;render();toast($('mode').checked?'Chế độ: LỌC TRÙNG':'Chế độ: THỐNG KÊ')}else{$('lbS').classList.toggle('on',!$('mode').checked);$('lbD').classList.toggle('on',$('mode').checked)}};
+</script>
+</body>
+</html>
